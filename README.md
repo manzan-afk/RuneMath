@@ -30,7 +30,11 @@ No extension? Just double-click `index.html` to open it in your browser.
 - Correct answers swing your sword and knock the monster back.
 - Damage = 10 to 60 depending on how fast you answer, plus a combo bonus (up to +50%) for streaks.
 - A wrong answer or running out of time lets the monster hit you.
+- On touch devices, use the on-screen number keypad and Enter to submit an answer.
 - Defeating a monster gives a bonus score and heals 20 HP. Every 5th level is a boss.
+- Each defeated boss drops a chest that automatically grants one random reward:
+  +20 current and maximum health, one shield that blocks an attack, or +20% attack
+  power for the rest of the run. Rewards stack across bosses.
 - Numbers and time pressure grow as you level up. Your best score is saved.
 
 ## Turn it into a downloadable desktop app

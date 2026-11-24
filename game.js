@@ -7,7 +7,7 @@
     danger: $('danger'), flash: $('flash'), sword: $('sword'), shield: $('shield'),
     level: $('level'), score: $('score'), best: $('best'), streak: $('streak'),
     heroHp: $('heroHp'), heroHpText: $('heroHpText'),
-    shieldStatus: $('shieldStatus'),
+    shieldStatus: $('shieldStatus'), powerStatus: $('powerStatus'), rewardChest: $('rewardChest'),
     foeSprite: $('foeSprite'), foeHp: $('foeHp'), foeHpText: $('foeHpText'), foeName: $('foeName'),
     timerFill: $('timerFill'), question: $('question'), form: $('answerForm'),
     answer: $('answer'), numberPad: $('numberPad'), feedback: $('feedback'),
@@ -37,6 +37,8 @@
   const SPECIAL_ATTACK_TIME = 3;
   const SPECIAL_ATTACK_MULTIPLIER = 2;
   const SHIELD_STREAK = 3;
+  const CHEST_HEALTH = 20;
+  const CHEST_POWER = 20;
 
   let state = null;
   let best = loadBest();
@@ -159,8 +161,11 @@
     el.streak.textContent = state.streak;
     el.heroHp.style.width = (state.hp / state.maxHp * 100) + '%';
     el.heroHpText.textContent = `${state.hp}/${state.maxHp}`;
-    el.shieldStatus.hidden = !state.shieldReady;
-    el.shield.classList.toggle('ready', state.shieldReady);
+    el.shieldStatus.hidden = state.shields === 0;
+    el.shieldStatus.textContent = state.shields > 1 ? `Shields: ${state.shields}` : 'Shield ready';
+    el.powerStatus.hidden = state.powerBoost === 0;
+    el.powerStatus.textContent = `Power +${state.powerBoost}%`;
+    el.shield.classList.toggle('ready', state.shields > 0);
     el.foeHp.style.width = (state.monsterHp / state.monsterMax * 100) + '%';
     el.foeHpText.textContent = `${state.monsterHp}/${state.monsterMax}`;
   }
@@ -209,16 +214,35 @@
   /* ------------------------------------------------------------------ */
   /*  Combat                                                             */
   /* ------------------------------------------------------------------ */
+  function grantBossReward() {
+    const reward = rand(0, 2);
+    let message;
+    if (reward === 0) {
+      state.maxHp += CHEST_HEALTH;
+      state.hp += CHEST_HEALTH;
+      message = `+${CHEST_HEALTH} health and maximum health`;
+    } else if (reward === 1) {
+      state.shields += 1;
+      message = '+1 shield';
+    } else {
+      state.powerBoost += CHEST_POWER;
+      message = `+${CHEST_POWER}% attack power`;
+    }
+    el.rewardChest.hidden = false;
+    say(`Boss chest opened: ${message}!`, 'good');
+    render();
+  }
+
   function resolveHit(left, elapsed) {
     state.locked = true;
     const frac = left / state.timeLimit;
     state.streak += 1;
     state.bestStreak = Math.max(state.bestStreak, state.streak);
-    const shieldGained = !state.shieldReady && state.streak % SHIELD_STREAK === 0;
-    if (shieldGained) state.shieldReady = true;
+    const shieldGained = state.shields === 0 && state.streak % SHIELD_STREAK === 0;
+    if (shieldGained) state.shields = 1;
     const combo = 1 + Math.min(state.streak - 1, 10) * 0.05;
     const specialAttack = elapsed <= SPECIAL_ATTACK_TIME;
-    const dmg = Math.round((10 + 50 * frac) * combo * (specialAttack ? SPECIAL_ATTACK_MULTIPLIER : 1));
+    const dmg = Math.round((10 + 50 * frac) * combo * (specialAttack ? SPECIAL_ATTACK_MULTIPLIER : 1) * (1 + state.powerBoost / 100));
     state.correct += 1;
     state.timeSum += elapsed;
     state.score += dmg;
@@ -244,18 +268,31 @@
       say(`${state.monster.name} defeated! +${bonus} bonus, +20 health`, 'good');
       later(() => el.foeSprite.classList.add('fallen'), 350);
       render();
+      const defeatedBoss = state.boss;
       later(() => {
         el.monster.classList.add('away');
-        el.question.textContent = 'Onward…';
-        walkFor(1400);
+        if (defeatedBoss) {
+          el.question.textContent = 'Boss chest!';
+          grantBossReward();
+        } else {
+          el.question.textContent = 'Onward…';
+          walkFor(1400);
+        }
       }, 1100);
+      if (defeatedBoss) {
+        later(() => {
+          el.rewardChest.hidden = true;
+          el.question.textContent = 'Onward…';
+          walkFor(1400);
+        }, 3300);
+      }
       later(() => {
         state.level += 1;
         spawnMonster();
         render();
         appear();
         nextQuestion();
-      }, 2500);
+      }, defeatedBoss ? 4700 : 2500);
     } else {
       approach = Math.max(0, approach - 0.35); // knock the monster back
       approachTarget = 0;
@@ -270,12 +307,12 @@
     state.streak = 0;
     state.wrong += 1;
     const dmg = Math.round((12 + state.level * 2) * (state.boss ? 1.5 : 1));
-    const shieldBlocked = state.shieldReady;
-    if (shieldBlocked) state.shieldReady = false;
+    const shieldBlocked = state.shields > 0;
+    if (shieldBlocked) state.shields -= 1;
     else state.hp = Math.max(0, state.hp - dmg);
 
     say(shieldBlocked
-      ? 'Shield shattered! Attack blocked.'
+      ? state.shields > 0 ? 'Shield shattered! Attack blocked; another shield is ready.' : 'Shield shattered! Attack blocked.'
       : timedOut
         ? `Too slow! ${state.q.text} = ${state.q.answer}.`
         : `Not quite: ${state.q.text} = ${state.q.answer}.`, shieldBlocked ? 'good' : 'bad');
@@ -378,6 +415,7 @@
     el.pauseBtn.hidden = true;
     el.homeBtn.hidden = true;
     el.monster.classList.add('away');
+    el.rewardChest.hidden = true;
     el.question.textContent = 'Ready?';
     el.answer.value = '';
     say('', '');
@@ -389,13 +427,14 @@
     if (!ops.length) return;
     state = {
       ops, level: 1, score: 0, hp: HERO_MAX_HP, maxHp: HERO_MAX_HP,
-      streak: 0, bestStreak: 0, shieldReady: false, slain: 0, correct: 0, wrong: 0, timeSum: 0,
+      streak: 0, bestStreak: 0, shields: 0, powerBoost: 0, slain: 0, correct: 0, wrong: 0, timeSum: 0,
       monster: null, monsterHp: 0, monsterMax: 1, boss: false,
       timeLimit: 12, q: null, qStart: 0, locked: true, running: true,
       paused: false, pausedAt: 0,
     };
     el.startOverlay.hidden = true;
     el.overOverlay.hidden = true;
+    el.rewardChest.hidden = true;
     el.pauseBtn.hidden = false;
     el.homeBtn.hidden = false;
     el.timerFill.style.transform = 'scaleX(1)';
@@ -634,6 +673,11 @@
     el.startBtn.disabled = !document.querySelector('.ops input:checked');
   }
 
+  const touchInput = window.matchMedia('(pointer: coarse)');
+  function updateAnswerInputMode() {
+    el.answer.inputMode = touchInput.matches ? 'none' : 'numeric';
+  }
+
   el.form.addEventListener('submit', onSubmit);
   el.numberPad.addEventListener('click', onNumberPadClick);
   el.startBtn.addEventListener('click', startGame);
@@ -653,11 +697,13 @@
     if (state && state.running && /^\d$/.test(e.key) && document.activeElement !== el.answer) el.answer.focus();
   });
   window.addEventListener('resize', resize);
+  touchInput.addEventListener('change', updateAnswerInputMode);
 
   el.best.textContent = best;
   el.pauseBtn.hidden = true;
   el.homeBtn.hidden = true;
   setMusicVolume(loadVolume());
+  updateAnswerInputMode();
   resize();
   el.startBtn.focus();
   requestAnimationFrame(frame);

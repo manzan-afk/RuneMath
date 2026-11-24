@@ -26,6 +26,11 @@
         <div class="m-idle"><div class="sprite" id="foeSprite" role="img" aria-label="Monster">🦇</div></div>
       </div>
 
+      <div class="reward-chest" id="rewardChest" role="img" aria-label="Boss reward chest" hidden>
+        <div class="chest-lid"></div>
+        <div class="chest-body"><div class="chest-lock"></div></div>
+      </div>
+
       <div class="slash" id="slash"></div>
       <div class="vignette"></div>
       <div class="danger" id="danger"></div>
@@ -51,7 +56,7 @@
         </header>
         <div class="bars">
           <div class="hero-bar">
-            <p class="name">You <span id="heroHpText">100/100</span> <span class="shield-status" id="shieldStatus" hidden>Shield ready</span></p>
+            <p class="name">You <span id="heroHpText">100/100</span> <span class="shield-status" id="shieldStatus" hidden>Shield ready</span> <span class="shield-status" id="powerStatus" hidden></span></p>
             <div class="bar" aria-hidden="true"><div class="fill hp-hero" id="heroHp"></div></div>
           </div>
           <div class="foe-bar">
@@ -84,7 +89,7 @@
           <input id="answer" type="text" inputmode="numeric" aria-label="Your answer" placeholder="?">
           <button type="submit" class="btn">Strike</button>
         </form>
-        <div class="number-pad" id="numberPad" aria-label="Number keypad">
+        <div class="number-pad" id="numberPad" role="group" aria-label="Number keypad">
           <button type="button" data-key="1">1</button>
           <button type="button" data-key="2">2</button>
           <button type="button" data-key="3">3</button>
@@ -96,7 +101,7 @@
           <button type="button" data-key="9">9</button>
           <button type="button" data-action="delete" aria-label="Delete last digit">Del</button>
           <button type="button" data-key="0">0</button>
-          <button type="button" class="number-pad-strike" data-action="submit">Strike</button>
+          <button type="button" class="number-pad-enter" data-action="submit" aria-label="Enter answer">Enter</button>
         </div>
         <p class="feedback" id="feedback" aria-live="polite" data-kind=""></p>
       </div>
