@@ -193,6 +193,40 @@ body {
   background: #f0b95a;
 }
 
+.tunnels {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 30%;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  gap: clamp(24px, 12vw, 160px);
+}
+.tunnel {
+  width: clamp(96px, 18vw, 190px);
+  height: clamp(150px, 34vh, 300px);
+  padding: 0;
+  cursor: pointer;
+  color: var(--rune);
+  font: inherit;
+  font-family: var(--display-font);
+  font-size: clamp(2rem, 6vh, 3.5rem);
+  border: 6px solid #6b5a52;
+  border-radius: 999px 999px 6px 6px;
+  background: radial-gradient(ellipse at 50% 80%, #000 20%, #0b0710 55%, #2a1822 100%);
+  box-shadow: inset 0 0 30px #000, 0 0 22px rgba(240, 185, 90, 0.35);
+  transition: transform 0.2s, box-shadow 0.2s;
+  animation: tunnelPulse 2s ease-in-out infinite;
+}
+.tunnel:nth-child(2) { animation-delay: 1s; }
+.tunnel:hover, .tunnel:focus-visible {
+  transform: scale(1.06);
+  box-shadow: inset 0 0 30px #000, 0 0 34px rgba(240, 185, 90, 0.9);
+  outline: none;
+}
+@keyframes tunnelPulse { 50% { border-color: var(--rune); } }
+
 .slash {
   left: 50%;
   top: 42%;
@@ -480,6 +514,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .m-idle, .sprite, .popup, .sword, .shield, .view, .flash, .slash { animation: none !important; }
+  .m-idle, .sprite, .popup, .sword, .shield, .view, .flash, .slash, .tunnel { animation: none !important; }
   .sprite, .fill { transition: none; }
 }

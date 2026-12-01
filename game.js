@@ -7,7 +7,7 @@
     danger: $('danger'), flash: $('flash'), sword: $('sword'), shield: $('shield'),
     level: $('level'), score: $('score'), best: $('best'), streak: $('streak'),
     heroHp: $('heroHp'), heroHpText: $('heroHpText'),
-    shieldStatus: $('shieldStatus'), powerStatus: $('powerStatus'), rewardChest: $('rewardChest'),
+    shieldStatus: $('shieldStatus'), powerStatus: $('powerStatus'),     rewardChest: $('rewardChest'), tunnels: $('tunnels'), tunnelLeft: $('tunnelLeft'), tunnelRight: $('tunnelRight'),
     foeSprite: $('foeSprite'), foeHp: $('foeHp'), foeHpText: $('foeHpText'), foeName: $('foeName'),
     timerFill: $('timerFill'), question: $('question'), form: $('answerForm'),
     answer: $('answer'), numberPad: $('numberPad'), feedback: $('feedback'),
@@ -32,6 +32,24 @@
     { name: 'Hydra', icon: '🐍' }, { name: 'Demon Lord', icon: '👿' },
   ];
   const HERO_MAX_HP = 100;
+  // Each dungeon (one per boss defeated) restyles the tunnel; rgb values are "r,g,b" strings for alpha use.
+  const THEMES = [
+    { name: 'Ember Halls', bg: '#120b14', floor: ['#281322', '#6d3c35'], ceil: ['#170c18', '#422032'], wall: ['#7b3934', '#271321'],
+      far: '#160b13', brickA: '227,120,77', brickB: '112,48,47', mortar: '30,12,19', accent: '244,161,94', door: '#a54b3e',
+      glow: '255,190,90', glowMid: '240,150,60', flame: '255,119,42', core: '255,234,140', fog: '7,8,26' },
+    { name: 'Frozen Crypt', bg: '#08111a', floor: ['#0d2233', '#3b6f8c'], ceil: ['#0a1824', '#1f4560'], wall: ['#3f7f9f', '#0f2233'],
+      far: '#08131d', brickA: '150,215,240', brickB: '40,90,120', mortar: '6,18,30', accent: '150,215,245', door: '#6fc3e6',
+      glow: '170,225,255', glowMid: '90,170,230', flame: '90,170,255', core: '225,245,255', fog: '4,12,30' },
+    { name: 'Mossy Sewers', bg: '#0a130c', floor: ['#13240f', '#4c6a2c'], ceil: ['#0b1a0d', '#2c4a22'], wall: ['#4d7a35', '#14240f'],
+      far: '#0a150b', brickA: '150,210,90', brickB: '45,90,40', mortar: '8,20,8', accent: '160,215,100', door: '#7fb34a',
+      glow: '190,255,120', glowMid: '110,200,70', flame: '120,230,60', core: '230,255,170', fog: '6,20,10' },
+    { name: 'Violet Catacombs', bg: '#100a1c', floor: ['#1d1233', '#5a3f8c'], ceil: ['#130b22', '#3a2160'], wall: ['#6a3fa0', '#1c1030'],
+      far: '#110a1f', brickA: '190,140,240', brickB: '80,45,130', mortar: '18,8,34', accent: '195,150,245', door: '#a56fe0',
+      glow: '215,160,255', glowMid: '160,90,230', flame: '190,90,255', core: '245,220,255', fog: '14,6,30' },
+    { name: 'Gilded Vaults', bg: '#171108', floor: ['#2b210d', '#8c7432'], ceil: ['#1d1609', '#5e4a1d'], wall: ['#a08430', '#2a200c'],
+      far: '#191208', brickA: '255,220,110', brickB: '130,100,30', mortar: '30,22,6', accent: '255,225,120', door: '#e0b84a',
+      glow: '255,235,130', glowMid: '240,190,60', flame: '255,190,40', core: '255,250,200', fog: '24,18,6' },
+  ];
   const BEST_KEY = 'runeMath.best';
   const VOLUME_KEY = 'runeMath.volume';
   const SPECIAL_ATTACK_TIME = 3;
@@ -233,6 +251,42 @@
     render();
   }
 
+  function showTunnels() {
+    // Shuffle which tunnel hides the chest and which leads straight on.
+    state.tunnelOutcomes = Math.random() < 0.5 ? ['chest', 'next'] : ['next', 'chest'];
+    state.choosingTunnel = true;
+    el.tunnels.hidden = false;
+    el.question.textContent = 'Choose a tunnel';
+    say('Two tunnels open. One hides a chest, the other leads to the next dungeon.', '');
+    el.tunnelLeft.focus();
+  }
+
+  function enterNextDungeon() {
+    state.dungeon += 1;
+    state.level += 1;
+    el.rewardChest.hidden = true;
+    el.question.textContent = 'Onward…';
+    say(`Dungeon ${state.dungeon + 1}: ${THEMES[state.dungeon % THEMES.length].name}`, 'good');
+    play(el.flash, 'go', 500);
+    walkFor(1400);
+    spawnMonster();
+    render();
+    later(() => { appear(); nextQuestion(); }, 1500);
+  }
+
+  function chooseTunnel(index) {
+    if (!state || !state.running || state.paused || !state.choosingTunnel) return;
+    state.choosingTunnel = false;
+    el.tunnels.hidden = true;
+    if (state.tunnelOutcomes[index] === 'chest') {
+      el.question.textContent = 'Boss chest!';
+      grantBossReward();
+      later(enterNextDungeon, 2200);
+    } else {
+      enterNextDungeon();
+    }
+  }
+
   function resolveHit(left, elapsed) {
     state.locked = true;
     const frac = left / state.timeLimit;
@@ -272,27 +326,21 @@
       later(() => {
         el.monster.classList.add('away');
         if (defeatedBoss) {
-          el.question.textContent = 'Boss chest!';
-          grantBossReward();
+          showTunnels();
         } else {
           el.question.textContent = 'Onward…';
           walkFor(1400);
         }
       }, 1100);
-      if (defeatedBoss) {
+      if (!defeatedBoss) {
         later(() => {
-          el.rewardChest.hidden = true;
-          el.question.textContent = 'Onward…';
-          walkFor(1400);
-        }, 3300);
+          state.level += 1;
+          spawnMonster();
+          render();
+          appear();
+          nextQuestion();
+        }, 2500);
       }
-      later(() => {
-        state.level += 1;
-        spawnMonster();
-        render();
-        appear();
-        nextQuestion();
-      }, defeatedBoss ? 4700 : 2500);
     } else {
       approach = Math.max(0, approach - 0.35); // knock the monster back
       approachTarget = 0;
@@ -416,6 +464,7 @@
     el.homeBtn.hidden = true;
     el.monster.classList.add('away');
     el.rewardChest.hidden = true;
+    el.tunnels.hidden = true;
     el.question.textContent = 'Ready?';
     el.answer.value = '';
     say('', '');
@@ -430,11 +479,12 @@
       streak: 0, bestStreak: 0, shields: 0, powerBoost: 0, slain: 0, correct: 0, wrong: 0, timeSum: 0,
       monster: null, monsterHp: 0, monsterMax: 1, boss: false,
       timeLimit: 12, q: null, qStart: 0, locked: true, running: true,
-      paused: false, pausedAt: 0,
+      paused: false, pausedAt: 0, dungeon: 0, choosingTunnel: false, tunnelOutcomes: [],
     };
     el.startOverlay.hidden = true;
     el.overOverlay.hidden = true;
     el.rewardChest.hidden = true;
+    el.tunnels.hidden = true;
     el.pauseBtn.hidden = false;
     el.homeBtn.hidden = false;
     el.timerFill.style.transform = 'scaleX(1)';
@@ -462,6 +512,7 @@
 
   function drawScene(t, bob) {
     if (!W || !H) return;
+    const th = THEMES[(state ? state.dungeon : 0) % THEMES.length];
     const cx = W / 2;
     const cy = H * 0.46 + bob;
     const f = Math.min(H * 0.95, W * 0.8);
@@ -484,26 +535,26 @@
       ctx.stroke();
     };
 
-    ctx.fillStyle = '#120b14';
+    ctx.fillStyle = th.bg;
     ctx.fillRect(0, 0, W, H);
 
     // floor
     const fg = ctx.createLinearGradient(0, cy, 0, H);
-    fg.addColorStop(0, '#281322'); fg.addColorStop(1, '#6d3c35');
+    fg.addColorStop(0, th.floor[0]); fg.addColorStop(1, th.floor[1]);
     quad([P(-1, floorY, zn), P(1, floorY, zn), P(1, floorY, zf), P(-1, floorY, zf)], fg);
     // ceiling
     const cg = ctx.createLinearGradient(0, cy, 0, 0);
-    cg.addColorStop(0, '#170c18'); cg.addColorStop(1, '#422032');
+    cg.addColorStop(0, th.ceil[0]); cg.addColorStop(1, th.ceil[1]);
     quad([P(-1, ceilY, zn), P(1, ceilY, zn), P(1, ceilY, zf), P(-1, ceilY, zf)], cg);
     // walls
     const lg = ctx.createLinearGradient(0, 0, cx, 0);
-    lg.addColorStop(0, '#7b3934'); lg.addColorStop(1, '#271321');
+    lg.addColorStop(0, th.wall[0]); lg.addColorStop(1, th.wall[1]);
     quad([P(-1, ceilY, zn), P(-1, floorY, zn), P(-1, floorY, zf), P(-1, ceilY, zf)], lg);
     const rg = ctx.createLinearGradient(W, 0, cx, 0);
-    rg.addColorStop(0, '#7b3934'); rg.addColorStop(1, '#271321');
+    rg.addColorStop(0, th.wall[0]); rg.addColorStop(1, th.wall[1]);
     quad([P(1, ceilY, zn), P(1, floorY, zn), P(1, floorY, zf), P(1, ceilY, zf)], rg);
     // far wall
-    quad([P(-1, ceilY, zf), P(1, ceilY, zf), P(1, floorY, zf), P(-1, floorY, zf)], '#160b13');
+    quad([P(-1, ceilY, zf), P(1, ceilY, zf), P(1, floorY, zf), P(-1, floorY, zf)], th.far);
 
     // Staggered stone blocks catch the torchlight on both corridor walls.
     const drawBrickWall = (side) => {
@@ -518,9 +569,9 @@
           const far = Math.min(zf, z0 + depth);
           if (near >= far) continue;
           quad([P(side, y0, near), P(side, y1, near), P(side, y1, far), P(side, y0, far)],
-            row % 2 ? 'rgba(112,48,47,0.16)' : 'rgba(227,120,77,0.1)');
-          line(P(side, y0, near), P(side, y1, near), 'rgba(30,12,19,0.72)', Math.max(1, 3 / near));
-          line(P(side, y0, near), P(side, y0, far), 'rgba(245,151,92,0.2)', Math.max(1, 2 / near));
+            row % 2 ? `rgba(${th.brickB},0.16)` : `rgba(${th.brickA},0.1)`);
+          line(P(side, y0, near), P(side, y1, near), `rgba(${th.mortar},0.72)`, Math.max(1, 3 / near));
+          line(P(side, y0, near), P(side, y0, far), `rgba(${th.accent},0.2)`, Math.max(1, 2 / near));
         }
       }
     };
@@ -528,11 +579,11 @@
     drawBrickWall(1);
 
     [-0.5, 0, 0.5].forEach((X) => {
-      line(P(X, floorY, zn), P(X, floorY, zf), 'rgba(241,157,92,0.2)', 1);
-      line(P(X, ceilY, zn), P(X, ceilY, zf), 'rgba(112,47,53,0.2)', 1);
+      line(P(X, floorY, zn), P(X, floorY, zf), `rgba(${th.accent},0.2)`, 1);
+      line(P(X, ceilY, zn), P(X, ceilY, zf), `rgba(${th.brickB},0.2)`, 1);
     });
     [[-1, floorY], [1, floorY], [-1, ceilY], [1, ceilY]].forEach(([X, Y]) => {
-      line(P(X, Y, zn), P(X, Y, zf), 'rgba(237,133,81,0.4)', 2);
+      line(P(X, Y, zn), P(X, Y, zf), `rgba(${th.accent},0.4)`, 2);
     });
 
     // A vaulted door gives the corridor the same destination as the home-screen dungeon.
@@ -548,7 +599,7 @@
     ctx.closePath();
     ctx.fillStyle = '#110911';
     ctx.fill();
-    ctx.strokeStyle = '#a54b3e';
+    ctx.strokeStyle = th.door;
     ctx.lineWidth = Math.max(2, f * 0.012);
     ctx.stroke();
 
@@ -560,7 +611,7 @@
       if (z < zn) continue;
       const a = Math.pow(Math.max(0, 1 - z / zf), 0.9);
       const lw = Math.min(6, Math.max(1, 3 / z));
-      const col = `rgba(244,161,94,${a * 0.45})`;
+      const col = `rgba(${th.accent},${a * 0.45})`;
       line(P(-1, floorY, z), P(1, floorY, z), col, lw);
       line(P(-1, ceilY, z), P(1, ceilY, z), col, lw);
       line(P(-1, ceilY, z), P(-1, floorY, z), col, lw);
@@ -582,9 +633,9 @@
       const r = (0.9 * f) / z;
       const a = Math.pow(Math.max(0, 1 - z / zf), 0.7);
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, `rgba(255,190,90,${0.85 * a * flick})`);
-      g.addColorStop(0.35, `rgba(240,150,60,${0.3 * a * flick})`);
-      g.addColorStop(1, 'rgba(240,150,60,0)');
+      g.addColorStop(0, `rgba(${th.glow},${0.85 * a * flick})`);
+      g.addColorStop(0.35, `rgba(${th.glowMid},${0.3 * a * flick})`);
+      g.addColorStop(1, `rgba(${th.glowMid},0)`);
       ctx.fillStyle = g;
       ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
 
@@ -606,13 +657,13 @@
       ctx.lineTo(x + inward * torch * 0.27, y + torch * 0.68);
       ctx.stroke();
 
-      ctx.fillStyle = `rgba(255,119,42,${a * flick})`;
+      ctx.fillStyle = `rgba(${th.flame},${a * flick})`;
       ctx.beginPath();
       ctx.moveTo(x, y - torch * 1.08 * flick);
       ctx.quadraticCurveTo(x + torch * 0.44, y - torch * 0.36, x, y + torch * 0.12);
       ctx.quadraticCurveTo(x - torch * 0.44, y - torch * 0.36, x, y - torch * 1.08 * flick);
       ctx.fill();
-      ctx.fillStyle = `rgba(255,234,140,${a * flick})`;
+      ctx.fillStyle = `rgba(${th.core},${a * flick})`;
       ctx.beginPath();
       ctx.moveTo(x, y - torch * 0.64 * flick);
       ctx.quadraticCurveTo(x + torch * 0.2, y - torch * 0.26, x, y - torch * 0.02);
@@ -622,8 +673,8 @@
 
     // fog at the far end of the corridor
     const fog = ctx.createRadialGradient(cx, cy, 0, cx, cy, f * 0.55);
-    fog.addColorStop(0, 'rgba(7,8,26,0.95)');
-    fog.addColorStop(1, 'rgba(7,8,26,0)');
+    fog.addColorStop(0, `rgba(${th.fog},0.95)`);
+    fog.addColorStop(1, `rgba(${th.fog},0)`);
     ctx.fillStyle = fog;
     ctx.fillRect(0, 0, W, H);
   }
@@ -681,6 +732,8 @@
   el.form.addEventListener('submit', onSubmit);
   el.numberPad.addEventListener('click', onNumberPadClick);
   el.startBtn.addEventListener('click', startGame);
+  el.tunnelLeft.addEventListener('click', () => chooseTunnel(0));
+  el.tunnelRight.addEventListener('click', () => chooseTunnel(1));
   el.pauseBtn.addEventListener('click', pauseGame);
   el.homeBtn.addEventListener('click', goHome);
   el.resumeBtn.addEventListener('click', resumeGame);
